@@ -413,6 +413,13 @@ export class SettingsPage extends LitElement {
           </div>
           ${this._switch(s.updates, "Tickets from Updates", (v) => void this._save({ updates: v }))}
         </div>
+        <div class="srow">
+          <div class="text">
+            <div class="name">Start Fresh Every Year</div>
+            <div class="desc">At midnight on 1 January, save a copy of the year, clear its tickets and start again at #1. Open High and Urgent tickets carry over. Nothing is announced.</div>
+          </div>
+          ${this._switch(s.yearly_reset, "Start Fresh Every Year", (v) => void this._save({ yearly_reset: v }))}
+        </div>
         ${s.repairs
           ? html`<div class="srow">
               <div class="text">

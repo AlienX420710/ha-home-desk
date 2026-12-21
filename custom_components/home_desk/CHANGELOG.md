@@ -6,6 +6,9 @@ Agents: call `home_desk.get_changelog` (optionally with `since` set to the last 
 
 ## [Unreleased]
 
+### Added
+- **Start fresh every year (off by default).** Switch on *Start Fresh Every Year* in Settings and, at midnight on 1 January, Home Desk saves a copy of the year next to the ticket file (`home_desk.tickets.year-<year>`), clears its tickets and starts again at #1. Open High and Urgent tickets carry over, renumbered, each noting its old number. Settings, notification choices, labels and categories stay. Nothing is announced. If Home Assistant is off at midnight, it happens at the next start. Switching it on never clears anything: it waits for the next year.
+
 ### Fixed
 - **A repair that cleared could leave its ticket open, again after every restart.** Home Assistant sometimes raises the same repair under a different kind (the backup integration's "automatic backup failed" is a *create* problem one day and an *upload* problem the next), so two tickets could list it. When it cleared, Home Desk looked it up on the first ticket that listed it, usually an older resolved one, and the open ticket was never resolved. A clear now goes to the ticket where the repair is still active. **Action:** none: a ticket left open this way resolves at the next restart.
 

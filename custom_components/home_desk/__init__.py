@@ -15,13 +15,14 @@ from datetime import timedelta
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
-from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.event import async_track_time_change, async_track_time_interval
 from homeassistant.helpers.start import async_at_started
 from homeassistant.loader import async_get_integration
+from homeassistant.util import dt as dt_util
 
 from .backup import safe_backup
 from .const import CONF_REPAIRS, DOMAIN
-from .storage import async_auto_close, async_get_settings, async_save_settings, storage_file
+from .storage import async_auto_close, async_get_settings, async_save_settings, async_yearly_check, storage_file
 from .attachments import async_register_views
 from .frontend import async_register_sidebar_panel, async_register_static_paths
 from .notifications import setup_notifications
@@ -77,6 +78,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     await _close_resolved()
     entry.async_on_unload(async_track_time_interval(hass, _close_resolved, timedelta(hours=1)))
+
+    async def _new_year(_now=None) -> None:
+        """Start fresh every year: checked at local midnight every night (it acts only when the year has changed) and at start-up."""
+        try:
+            await async_yearly_check(hass, dt_util.now().year)
+        except Exception:  # noqa: BLE001 - tickets stay as they are and the next start tries again
+            _LOGGER.warning("Could not start the new year fresh", exc_info=True)
+
+    await _new_year()
+    entry.async_on_unload(async_track_time_change(hass, _new_year, hour=0, minute=0, second=5))
 
     async def _start(_: HomeAssistant) -> None:
         try:

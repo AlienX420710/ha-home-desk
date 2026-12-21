@@ -13,6 +13,7 @@ import voluptuous as vol
 
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
 
 from .const import AUTO_CLOSE_SECONDS, DOMAIN, LABEL_COLORS, MAX_TEXT, MAX_TITLE, PRIORITIES, STATUS_ALIASES, STATUSES
 from .agent import async_run_now, async_stop_turn, async_test_agent
@@ -51,6 +52,7 @@ from .storage import (
     async_update_category,
     async_update_label,
     async_update_ticket,
+    async_yearly_check,
     view,
 )
 
@@ -527,6 +529,7 @@ async def ws_settings(hass: HomeAssistant, connection: websocket_api.ActiveConne
         vol.Optional("repairs"): bool,
         vol.Optional("repairs_ignored"): bool,
         vol.Optional("updates"): bool,
+        vol.Optional("yearly_reset"): bool,
         vol.Optional("stt"): _SHORT,
         vol.Optional("transcribe"): bool,
         vol.Optional("agent_states"): bool,
@@ -562,6 +565,9 @@ async def ws_settings_save(hass: HomeAssistant, connection: websocket_api.Active
     # Changing the auto-close delay applies straight away rather than at the next hourly check.
     if "auto_close" in patch:
         hass.async_create_task(async_auto_close(hass))
+    # Switching Start fresh every year on records this year, so nothing is cleared until the next one begins.
+    if patch.get("yearly_reset"):
+        hass.async_create_task(async_yearly_check(hass, dt_util.now().year))
     connection.send_result(msg["id"], result)
     if "updates" in patch and result["updates"] != before["updates"]:
         for entry in hass.config_entries.async_entries(DOMAIN):

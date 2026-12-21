@@ -214,6 +214,8 @@ export interface HomeDeskSettings {
   repairs: boolean;
   /** Raise and reconcile tickets for available Home Assistant update entities. */
   updates: boolean;
+  /** Start fresh every year: on 1 January archive the year, keep open High and Urgent tickets, and start again at #1. */
+  yearly_reset: boolean;
   /** Also open tickets for repairs that are ignored in Home Assistant. */
   repairs_ignored: boolean;
   /** The speech-to-text engine (an stt entity id) for voice messages; empty to use the Assist default. */

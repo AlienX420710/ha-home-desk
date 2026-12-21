@@ -77,6 +77,7 @@ export class HaClient {
         agent: "",
         repairs: true,
         updates: false,
+        yearly_reset: false,
         repairs_ignored: false,
         stt: "",
         transcribe: true,

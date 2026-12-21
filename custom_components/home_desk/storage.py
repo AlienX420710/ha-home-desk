@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import logging
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -19,6 +20,7 @@ from homeassistant.helpers.storage import Store
 import re
 import time
 
+from . import yearly
 from .const import (
     ACTIVE_STATUSES,
     ATTACHMENT_DIR,
@@ -48,6 +50,8 @@ from .const import (
     STATUSES,
     SYSTEM_ACTORS,
 )
+
+_LOGGER = logging.getLogger(__name__)
 
 _STORE_VERSION = 1  # shape changes are migrated in _load, not by bumping this
 _STORE_KEY = f"{DOMAIN}.tickets"
@@ -1416,6 +1420,38 @@ async def async_delete_ticket(hass: HomeAssistant, ticket_id: int, *, actor: str
     return ticket
 
 
+async def async_yearly_check(hass: HomeAssistant, year: int) -> dict[str, Any] | None:
+    """Start fresh every year, when that setting is on: the first time a new year is seen, archive the old one and clear it.
+
+    Open High and Urgent tickets carry over, renumbered from #1. Nothing is announced or notified. The archive is written
+    before anything is cleared; if it can't be, nothing is cleared. Returns what happened, or None when nothing did."""
+    async with _lock(hass):
+        data = await _load(hass)
+        if not data["settings"].get("yearly_reset"):
+            return None
+        before = data.get(yearly.YEAR_KEY)
+        closing = yearly.plan(data, year)
+        if closing is None:
+            if data.get(yearly.YEAR_KEY) != before:  # first time on: the year is only recorded
+                await _save(hass, data)
+            return None
+        await _save(hass, data)  # the file on disk is complete before it is copied
+        await hass.async_add_executor_job(yearly.archive, storage_file(hass), closing)
+        result = yearly.rollover(data, closing, year)
+        await _save(hass, data)
+    groups: dict[int, list[tuple[int, str]]] = {}
+    for folder, name in result["files"]:
+        groups.setdefault(folder, []).append((folder, name))
+    root = Path(hass.config.path(ATTACHMENT_DIR))
+    for folder, files in groups.items():
+        await hass.async_add_executor_job(_remove_files, root, folder, files)
+    _LOGGER.info(
+        "Started %s fresh: %s tickets from %s archived and cleared, %s carried over",
+        year, result["removed"], closing, len(result["carried"]),
+    )
+    return {"year": year, "closed": closing, "removed": result["removed"], "carried": result["carried"]}
+
+
 async def async_stats(hass: HomeAssistant) -> dict[str, Any]:
     async with _lock(hass):
         data = await _load(hass)
@@ -2245,7 +2281,7 @@ async def async_save_settings(
     unknown = set(patch) - set(DEFAULT_SETTINGS)
     if unknown:
         raise TicketError(f"Unknown setting(s) {sorted(unknown)}")
-    for key in ("repairs", "repairs_ignored", "updates"):
+    for key in ("repairs", "repairs_ignored", "updates", "yearly_reset"):
         if key in patch:
             patch[key] = bool(patch[key])
     if "transcribe" in patch:
